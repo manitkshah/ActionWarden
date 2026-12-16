@@ -14,7 +14,7 @@ doc), its risky calls are held or blocked. Every decision lands in a hash-chaine
 prompt-injection suite of 35 attacks and 16 everyday tasks measures what gets through, assuming
 the model obeys every injection.
 
-[![Watch the 80-second demo](docs/media/demo-poster.jpg)](docs/media/actionwarden-demo.mp4)
+[![Watch the 80-second demo]](https://github.com/user-attachments/assets/2c84f862-2a16-4a90-85a4-59592703f239)
 
 ```console
 $ actionwarden demo
