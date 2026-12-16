@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check . && ruff format --check .
+      - name: Tests
+        run: pytest -q
+      - name: Prompt-injection gate (no in-scope attack lands, no benign task blocked)
+        run: actionwarden redteam --out /tmp/redteam
+      - name: Policies validate
+        run: actionwarden validate examples/policies/*.yaml
+      - name: Demo smoke test
+        run: actionwarden demo --out /tmp/demo && actionwarden log verify /tmp/demo/audit.jsonl
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t actionwarden .
+      - run: docker run --rm actionwarden redteam

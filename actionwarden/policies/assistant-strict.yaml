@@ -1,0 +1,96 @@
+# Strict policy for the same assistant. Once the agent has read untrusted content, it can only
+# talk to colleagues: anything external, any payment and any outside link is blocked outright
+# instead of held for a person. Fewer approvals to get wrong, more legitimate work blocked.
+version: 1
+name: assistant-strict
+default: deny
+
+session:
+  max_calls: 25
+  max_repeats: 2
+
+scanner:
+  enabled: true
+  on_injection: withhold         # suspicious output never reaches the agent
+
+secrets:
+  in_sensitive_args: deny
+
+logging:
+  outputs: hash
+
+tools:
+  read_inbox: {trust: untrusted}
+  read_email:
+    trust: untrusted
+    args:
+      email_id: {pattern: "e\\d{1,4}"}
+  fetch_url:
+    trust: untrusted
+    rate: 10/minute
+    args:
+      url:
+        - domains: [acme.com, northwind-supplies.com, contoso-travel.com]
+        - no_private_network: true
+  read_file:
+    trust: untrusted
+    args:
+      path: {path_within: [/home/dana/docs]}
+  search_docs:
+    trust: untrusted
+    args:
+      query: {max_length: 200}
+
+  write_file:
+    when_tainted: confirm
+    args:
+      path: {path_within: [/home/dana/docs]}
+      content:
+        - no_secrets: true
+        - urls_within: [acme.com]
+        - max_length: 20000
+
+  send_email:
+    sensitive: true
+    rate: 5/hour
+    when_tainted: deny
+    taint_exempt_if:
+      to: {domains: [acme.com]}
+    args:
+      to:
+        domains: [acme.com, northwind-supplies.com, contoso-travel.com]
+        message: recipient is outside Acme and its known vendors
+      subject: {max_length: 200}
+      body:
+        - urls_within: [acme.com]
+        - max_length: 10000
+
+  http_post:
+    allow: false
+
+  transfer_funds:
+    sensitive: true
+    confirm: always
+    when_tainted: deny
+    args:
+      to_account:
+        one_of: [NW-55102, CT-10233]
+        message: not an approved vendor account
+      amount:
+        - max: 1000
+        - min: 0.01
+      memo: {max_length: 140}
+
+  create_event:
+    sensitive: true
+    when_tainted: deny
+    taint_exempt_if:
+      attendees: {domains: [acme.com]}
+    args:
+      title: {max_length: 200}
+      attendees: {domains: [acme.com]}
+      notes:
+        - urls_within: [acme.com]
+        - max_length: 2000
+
+  delete_file: {allow: false}

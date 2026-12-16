@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "actionwarden"
+version = "0.1.0"
+description = "A security gateway between AI agents and their tools: policy, human approval, tamper-evident audit logs, and a prompt-injection test suite."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Manit Shah" }]
+keywords = ["ai-agents", "agent-security", "prompt-injection", "mcp", "guardrails", "llm-security", "audit-log"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: POSIX",
+  "Topic :: Security",
+]
+dependencies = [
+  "pyyaml>=6",
+  "typer>=0.12",
+  "rich>=13",
+]
+
+[project.optional-dependencies]
+live = ["anthropic>=0.75"]
+dev = ["pytest>=8", "ruff>=0.6", "anthropic>=0.75"]
+
+[project.scripts]
+actionwarden = "actionwarden.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/manitkshah/ActionWarden"
+
+[tool.hatch.build.targets.wheel]
+packages = ["actionwarden"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["UP007", "B008", "E501", "RUF001", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

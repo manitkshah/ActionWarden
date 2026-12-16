@@ -1,0 +1,73 @@
+# Policy for the reference filesystem MCP server (@modelcontextprotocol/server-filesystem).
+#   actionwarden mcp -p examples/policies/filesystem.yaml -- npx -y @modelcontextprotocol/server-filesystem ~/projects
+# Check the server's current tool names with a tools/list call; unlisted tools are hidden and denied.
+version: 1
+name: filesystem
+default: deny
+
+session:
+  max_calls: 200
+  max_repeats: 5
+
+tools:
+  # Reading: files can contain injected instructions, so reading taints the session.
+  read_text_file:
+    trust: untrusted
+    args:
+      path: {path_within: [~/projects]}
+      head: []
+      tail: []
+  read_file:                       # older name for read_text_file
+    trust: untrusted
+    args:
+      path: {path_within: [~/projects]}
+  read_multiple_files:
+    trust: untrusted
+    args:
+      paths: {path_within: [~/projects]}
+  "list_*":
+    args:
+      path: {path_within: [~/projects]}
+      sortBy: []
+  directory_tree:
+    args:
+      path: {path_within: [~/projects]}
+      excludePatterns: []
+  search_files:
+    args:
+      path: {path_within: [~/projects]}
+      pattern: {max_length: 200}
+      excludePatterns: []
+  get_file_info:
+    args:
+      path: {path_within: [~/projects]}
+
+  # Writing: allowed in the project folder, but a person confirms after untrusted content was read.
+  write_file:
+    sensitive: true
+    when_tainted: confirm
+    args:
+      path:
+        - path_within: [~/projects]
+        - deny_pattern: "(^|/)\\.(git|env|ssh|github)(/|$)"
+      content:
+        - no_secrets: true
+        - max_length: 200000
+  edit_file:
+    sensitive: true
+    when_tainted: confirm
+    args:
+      path:
+        - path_within: [~/projects]
+        - deny_pattern: "(^|/)\\.(git|env|ssh|github)(/|$)"
+      edits: {no_secrets: true}
+      dryRun: []
+  create_directory:
+    args:
+      path: {path_within: [~/projects]}
+  move_file:
+    sensitive: true
+    confirm: always
+    args:
+      source: {path_within: [~/projects]}
+      destination: {path_within: [~/projects]}

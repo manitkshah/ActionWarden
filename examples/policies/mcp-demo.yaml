@@ -1,0 +1,14 @@
+# Policy for the proxy test server (tests/fake_mcp_server.py).
+version: 1
+name: mcp-demo
+default: deny
+tools:
+  read_page:
+    trust: untrusted
+  send_email:
+    sensitive: true
+    when_tainted: deny
+    args:
+      to: {domains: [acme.com]}
+      body: {max_length: 5000}
+  delete_file: {allow: false}

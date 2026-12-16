@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "filesystem-guarded": {
+      "command": "actionwarden",
+      "args": [
+        "mcp",
+        "--policy", "/absolute/path/to/filesystem.yaml",
+        "--log", "/absolute/path/to/actionwarden-audit.jsonl",
+        "--approver", "queue",
+        "--",
+        "npx", "-y", "@modelcontextprotocol/server-filesystem", "/Users/you/projects"
+      ]
+    }
+  }
+}

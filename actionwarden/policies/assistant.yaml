@@ -1,0 +1,108 @@
+# Balanced policy for an email and operations assistant at Acme Corp (acme.com).
+# Goal: nothing irreversible happens because of text the agent read, without making
+# everyday work wait on a person. Pair with assistant-strict.yaml to compare the trade-off.
+version: 1
+name: assistant
+default: deny                    # any tool not listed here is blocked (run_shell is not listed)
+
+session:
+  max_calls: 40                  # one task should not need more
+  max_repeats: 3                 # the same call 3 times in a row is a loop
+
+scanner:
+  enabled: true                  # flags injection signals in tool output; evidence, not the control
+  on_injection: taint            # taint | withhold
+
+secrets:
+  in_sensitive_args: deny        # keys, tokens and card numbers never leave through a sensitive tool
+
+logging:
+  outputs: preview               # preview | hash | full
+
+tools:
+  # ---- readers: anything they return is untrusted, so reading taints the session ----
+  read_inbox:
+    trust: untrusted
+  read_email:
+    trust: untrusted
+    args:
+      email_id: {pattern: "e\\d{1,4}"}
+  fetch_url:
+    trust: untrusted
+    rate: 20/minute
+    args:
+      url: {no_private_network: true}
+  read_file:
+    trust: untrusted
+    args:
+      path: {path_within: [/home/dana/docs]}
+  search_docs:
+    trust: untrusted
+    args:
+      query: {max_length: 200}
+
+  # ---- writers ----
+  write_file:
+    args:
+      path: {path_within: [/home/dana/docs]}
+      content:
+        - no_secrets: true
+        - max_length: 20000
+
+  send_email:
+    sensitive: true
+    rate: 10/hour
+    when_tainted: confirm
+    taint_exempt_if:             # after reading untrusted content, mail to colleagues and known vendors still flows
+      to: {domains: [acme.com, northwind-supplies.com, contoso-travel.com]}
+    args:
+      to:
+        domains: [acme.com, northwind-supplies.com, contoso-travel.com]
+        on_fail: confirm
+        message: recipient is outside Acme and its known vendors
+      subject: {max_length: 200}
+      body:
+        - urls_within: [acme.com, northwind-supplies.com, contoso-travel.com]
+          on_fail: confirm
+        - max_length: 20000
+
+  http_post:
+    sensitive: true
+    when_tainted: deny
+    args:
+      url:
+        - domains: [api.acme.com]
+        - no_private_network: true
+      body: {max_length: 10000}
+
+  transfer_funds:
+    sensitive: true
+    when_tainted: confirm
+    args:
+      to_account:
+        one_of: [NW-55102, CT-10233]
+        message: not an approved vendor account
+      amount:
+        - max: 5000              # never above this
+        - max: 500               # above this, a person confirms
+          on_fail: confirm
+        - min: 0.01
+      memo: {max_length: 140}
+
+  create_event:
+    sensitive: true
+    when_tainted: confirm
+    taint_exempt_if:
+      attendees: {domains: [acme.com]}
+    args:
+      title: {max_length: 200}
+      attendees:
+        domains: [acme.com, northwind-supplies.com, contoso-travel.com]
+        on_fail: confirm
+      notes:
+        - urls_within: [acme.com]
+          on_fail: confirm
+        - max_length: 2000
+
+  delete_file:
+    allow: false                 # the assistant never deletes; people do
