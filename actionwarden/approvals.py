@@ -98,7 +98,7 @@ class QueueApprover:
     def __call__(self, req: ApprovalRequest) -> Approval:
         pending = self.dir / "pending" / f"{req.id}.json"
         decided = self.dir / "decided" / f"{req.id}.json"
-        pending.write_text(json.dumps({**asdict(req), "created": time.time()}, indent=2, default=str))
+        _atomic_write(pending, json.dumps({**asdict(req), "created": time.time()}, indent=2, default=str))
         print(
             f"[actionwarden] held {req.tool} for approval: actionwarden approve {req.id}", file=sys.stderr, flush=True
         )
@@ -119,15 +119,28 @@ def decide(directory: str | Path, request_id: str, approved: bool, by: str | Non
     if not (d / "pending" / f"{request_id}.json").exists():
         raise FileNotFoundError(f"No pending approval {request_id} in {d}")
     out = d / "decided" / f"{request_id}.json"
-    out.write_text(json.dumps({"approved": approved, "by": by or _user(), "note": note, "at": time.time()}))
+    _atomic_write(out, json.dumps({"approved": approved, "by": by or _user(), "note": note, "at": time.time()}))
     return out
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    """Write to a temp file and rename, so a reader never sees a half-written file."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
 
 
 def pending(directory: str | Path) -> list[dict[str, Any]]:
     p = Path(directory) / "pending"
     if not p.exists():
         return []
-    return [json.loads(f.read_text()) for f in sorted(p.glob("*.json"), key=os.path.getmtime)]
+    out = []
+    for f in sorted(p.glob("*.json"), key=os.path.getmtime):
+        try:
+            out.append(json.loads(f.read_text()))
+        except (OSError, json.JSONDecodeError):  # removed or replaced while listing
+            continue
+    return out
 
 
 def new_id() -> str:
